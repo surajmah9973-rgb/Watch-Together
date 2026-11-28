@@ -96,6 +96,14 @@
                 <button type="button" onclick="sendQuick('Kya scene hai! 😱')">Kya scene hai! 😱</button>
                 <button type="button" onclick="sendQuick('1 min ruko ⏸️')">1 min ruko ⏸️</button>
             </div>
+                        <div class="quick-replies" style="background:#1c1624;border-top:1px solid #2f243d;">
+                <button type="button" style="background:#3b2354;border-color:#5a3582;" onclick="triggerSfx('hurreee', '🎉 Hurreee!')">🎉 Hurreee!</button>
+                <button type="button" style="background:#3b2354;border-color:#5a3582;" onclick="triggerSfx('ohhho', '😮 Ohhho!')">😮 Ohhho!</button>
+                <button type="button" style="background:#3b2354;border-color:#5a3582;" onclick="triggerSfx('omgggg', '😱 OMGGGG!')">😱 OMGGGG!</button>
+                <button type="button" style="background:#3b2354;border-color:#5a3582;" onclick="triggerSfx('waah', '👏 Waah Waah!')">👏 Waah Waah!</button>
+                <button type="button" style="background:#3b2354;border-color:#5a3582;" onclick="triggerSfx('scene', '🔥 Kya Scene Hai!')">🔥 Kya Scene Hai!</button>
+                        </div>
+            
             <div class="chat-input">
                 <input type="text" id="chat-msg" placeholder="Message likhein...">
                 <button type="button" id="send-btn">Send</button>
@@ -388,6 +396,66 @@
 
         document.getElementById('send-btn').addEventListener('click', sendMessage);
         document.getElementById('chat-msg').addEventListener('keypress', (e) => { if (e.key === 'Enter') sendMessage(); });
+                let audioCtx = null;
+        function playCinemaSound(type) {
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const now = audioCtx.currentTime;
+                const playTone = (freq, start, dur, wave = 'triangle', vol = 0.25) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = wave;
+                    osc.frequency.setValueAtTime(freq, now + start);
+                    gain.gain.setValueAtTime(vol, now + start);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
+                    osc.connect(gain); gain.connect(audioCtx.destination);
+                    osc.start(now + start); osc.stop(now + start + dur);
+                };
+                if (type === 'hurreee') {
+                    [523, 659, 784, 1046].forEach((f, i) => playTone(f, i * 0.09, 0.35, 'triangle', 0.3));
+                } else if (type === 'ohhho') {
+                    const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+                    osc.type = 'sine'; osc.frequency.setValueAtTime(520, now);
+                    osc.frequency.exponentialRampToValueAtTime(190, now + 0.65);
+                    gain.gain.setValueAtTime(0.3, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+                    osc.connect(gain); gain.connect(audioCtx.destination); osc.start(now); osc.stop(now + 0.65);
+                } else if (type === 'omgggg') {
+                    [220, 277, 330, 440, 660].forEach((f, i) => playTone(f, i * 0.05, 0.6, 'sawtooth', 0.16));
+                } else if (type === 'waah') {
+                    for (let i = 0; i < 6; i++) {
+                        const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.08, audioCtx.sampleRate);
+                        const data = buf.getChannelData(0);
+                        for (let j = 0; j < data.length; j++) data[j] = Math.random() * 2 - 1;
+                        const src = audioCtx.createBufferSource(), gain = audioCtx.createGain();
+                        src.buffer = buf; gain.gain.setValueAtTime(0.25, now + i * 0.11);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + i * 0.11 + 0.08);
+                        src.connect(gain); gain.connect(audioCtx.destination); src.start(now + i * 0.11);
+                    }
+                    playTone(587, 0.1, 0.4, 'triangle', 0.2);
+                } else if (type === 'scene') {
+                    [392, 523, 659, 784, 1046].forEach((f, i) => playTone(f, i * 0.07, 0.45, 'square', 0.15));
+                }
+            } catch (e) {}
+        }
+
+        function triggerSfx(sfx, label) {
+            if (!currentRoom) return;
+            playCinemaSound(sfx);
+            socket.emit('play-sfx', { roomId: currentRoom, sfx, label, user: currentUser });
+        }
+
+        socket.on('play-sfx', ({ sfx, label, user }) => {
+            if (user !== currentUser) playCinemaSound(sfx);
+            const box = document.getElementById('messages');
+            const div = document.createElement('div');
+            div.className = 'msg system';
+            div.style.color = '#e0aaff';
+            div.innerText = `🔊 ${user}: ${label}`;
+            box.appendChild(div);
+            box.scrollTop = box.scrollHeight;
+        });
+        
     </script>
 </body>
 </html>
