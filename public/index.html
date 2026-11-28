@@ -446,11 +446,15 @@
                     speakHindi('Waah! Kya scene hai!', 1.25, 1.05);
                     [392, 523, 659, 784].forEach((f, i) => playTone(f, i * 0.07, 0.35, 'triangle', 0.18));
                 }
-            } catch (e) {}
-                                                }
-            
+                        } catch (e) {}
+        }
+
+        function triggerSfx(sfx, label) {
+            if (!currentRoom) return;
+            playCinemaSound(sfx);
             socket.emit('play-sfx', { roomId: currentRoom, sfx, label, user: currentUser });
         }
+        
 
         socket.on('play-sfx', ({ sfx, label, user }) => {
             if (user !== currentUser) playCinemaSound(sfx);
