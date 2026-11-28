@@ -77,7 +77,10 @@ io.on('connection', (socket) => {
     socket.on('send-emoji', ({ roomId, emoji }) => {
         if (roomId) io.to(roomId).emit('show-emoji', emoji);
     });
-
+    socket.on('play-sfx', ({ roomId, sfx, label, user }) => {
+        if (roomId) io.to(roomId).emit('play-sfx', { sfx, label, user });
+    });
+    
     socket.on('disconnect', () => {
         const roomId = socket.roomId;
         if (roomId && rooms[roomId]) {
