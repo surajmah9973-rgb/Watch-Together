@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Watch Party 🍿</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+        body { background: #0f0f13; color: #fff; display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; }
+        #join-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; padding: 20px; gap: 14px; }
+        #join-screen h1 { color: #ff4757; margin-bottom: 6px; }
+        input[type="text"] { padding: 12px 15px; border-radius: 8px; border: 1px solid #333; background: #1e1e26; color: #fff; width: 100%; max-width: 320px; font-size: 16px; }
+        button { padding: 11px 18px; border-radius: 8px; border: none; background: #ff4757; color: #fff; font-weight: bold; font-size: 14px; cursor: pointer; }
+        button:active { opacity: 0.8; }
+        #room-screen { display: none; flex-direction: column; height: 100%; }
+        .online-bar { background: #14141b; padding: 5px 10px; font-size: 12px; color: #2ed573; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #222; flex-shrink: 0; }
+        .top-bar { display: flex; gap: 6px; padding: 6px 8px; background: #181820; border-bottom: 1px solid #2a2a35; flex-shrink: 0; }
+        .top-bar input { max-width: none; flex: 1; padding: 7px 10px; font-size: 13px; }
+        .top-bar button { padding: 7px 10px; font-size: 12px; white-space: nowrap; }
+        .btn-local { background: #3742fa !important; }
+        .status-badge { background: #22222c; color: #aaa; text-align: center; font-size: 11px; padding: 4px; border-bottom: 1px solid #2a2a35; flex-shrink: 0; }
+        .video-wrapper { position: relative; width: 100%; background: #000; aspect-ratio: 16/9; max-height: 35vh; overflow: hidden; flex-shrink: 0; }
+        video, #yt-player { width: 100%; height: 100%; object-fit: contain; display: none; }
+        #emoji-layer { position: absolute; top: 0; right: 8px; width: 65px; height: 100%; pointer-events: none; z-index: 25; overflow: hidden; }
+        .floating-emoji { position: absolute; bottom: 8px; font-size: 24px; opacity: 0.45; animation: floatSideUp 2.6s ease-out forwards; }
+        @keyframes floatSideUp { 0% { transform: translateY(0) scale(0.85); opacity: 0.5; } 70% { opacity: 0.35; } 100% { transform: translateY(-170px) scale(1.2); opacity: 0; } }
+        .action-bar { display: flex; justify-content: space-between; align-items: center; background: #1a1a24; padding: 5px 8px; border-bottom: 1px solid #2a2a35; gap: 6px; flex-shrink: 0; }
+        .emoji-btns, .utility-btns { display: flex; gap: 4px; }
+        .emoji-btns button { background: #262634; padding: 5px 7px; font-size: 15px; border-radius: 6px; }
+        .utility-btns button { background: #2f3542; padding: 6px 8px; font-size: 12px; border-radius: 6px; }
+        .chat-container { flex: 1; display: flex; flex-direction: column; min-height: 0; background: #0f0f13; }
+        #messages { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 7px; }
+        .msg { background: #1e1e26; padding: 7px 11px; border-radius: 10px; max-width: 85%; font-size: 14px; line-height: 1.35; word-wrap: break-word; }
+        .msg.me { background: #ff4757; align-self: flex-end; }
+        .msg.system { background: transparent; color: #888; font-size: 11px; align-self: center; text-align: center; }
+        .msg b { display: block; font-size: 11px; opacity: 0.8; margin-bottom: 2px; }
+        .quick-replies { display: flex; gap: 6px; padding: 6px 8px; background: #14141c; overflow-x: auto; border-top: 1px solid #222; flex-shrink: 0; scrollbar-width: none; }
+        .quick-replies::-webkit-scrollbar { display: none; }
+        .quick-replies button { background: #262636; color: #eee; padding: 5px 10px; font-size: 12px; border-radius: 15px; white-space: nowrap; font-weight: normal; border: 1px solid #333; }
+        .chat-input { display: flex; gap: 6px; padding: 7px 8px; background: #181820; border-top: 1px solid #2a2a35; flex-shrink: 0; }
+        .chat-input input { max-width: none; flex: 1; padding: 9px 12px; font-size: 14px; }
+    </style>
+</head>
+<!-- CHUNK 1 END -->
+  <body>
+    <div id="join-screen">
+        <h1>🍿 Watch Party</h1>
+        <input type="text" id="username" placeholder="Apna naam likhein...">
+        <input type="text" id="room-id" placeholder="Room Code (jaise: movie123)">
+        <button type="button" id="join-btn">Join Room</button>
+    </div>
+
+    <div id="room-screen">
+        <div class="online-bar">
+            <span id="online-users">👥 Connecting...</span>
+            <span id="room-label"></span>
+        </div>
+
+        <div class="top-bar">
+            <input type="text" id="video-url" placeholder="YouTube / MP4 link...">
+            <button type="button" id="load-btn">Load</button>
+            <button type="button" class="btn-local" id="local-btn">📱 Phone Video</button>
+            <input type="file" id="local-file" accept="video/*" style="display:none">
+        </div>
+
+        <div class="status-badge" id="role-status">Link paste karein ya 📱 Phone Video chunein</div>
+
+        <div class="video-wrapper" id="video-box">
+            <video id="video-player" playsinline controls></video>
+            <div id="yt-player"></div>
+            <div id="emoji-layer"></div>
+        </div>
+
+        <div class="action-bar">
+            <div class="emoji-btns">
+                <button type="button" onclick="sendEmoji('❤️')">❤️</button>
+                <button type="button" onclick="sendEmoji('😂')">😂</button>
+                <button type="button" onclick="sendEmoji('😱')">😱</button>
+                <button type="button" onclick="sendEmoji('🔥')">🔥</button>
+                <button type="button" onclick="sendEmoji('👏')">👏</button>
+            </div>
+            <div class="utility-btns">
+                <button type="button" id="sync-btn">🔄 Sync</button>
+                <button type="button" id="full-btn">⛶ Full</button>
+            </div>
+        </div>
+
+        <div class="chat-container">
+            <div id="messages"></div>
+            <div class="quick-replies">
+                <button type="button" onclick="sendQuick('Ye lo 🍿')">Ye lo 🍿</button>
+                <button type="button" onclick="sendQuick('Hehe 😄')">Hehe 😄</button>
+                <button type="button" onclick="sendQuick('Waah! 🤩')">Waah! 🤩</button>
+                <button type="button" onclick="sendQuick('LOL 😂')">LOL 😂</button>
+                <button type="button" onclick="sendQuick('Oye hoye 🔥')">Oye hoye 🔥</button>
+                <button type="button" onclick="sendQuick('Kya scene hai! 😱')">Kya scene hai! 😱</button>
+                <button type="button" onclick="sendQuick('1 min ruko ⏸️')">1 min ruko ⏸️</button>
+            </div>
+            <div class="chat-input">
+                <input type="text" id="chat-msg" placeholder="Message likhein...">
+                <button type="button" id="send-btn">Send</button>
+            </div>
+        </div>
+    </div>
+<!-- CHUNK 2 END -->
+        <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io({ transports: ['websocket', 'polling'], reconnection: true });
+        let currentRoom = '', currentUser = '', isHost = false, isRemoteAction = false, playerMode = 'none';
+        let ytPlayer = null, ytScriptLoaded = false, ytSyncTimer = null, peers = {}, localStream = null, wakeLock = null;
+
+        const video = document.getElementById('video-player');
+        const ytDiv = document.getElementById('yt-player');
+        const roleStatus = document.getElementById('role-status');
+
+        const rtcConfig = {
+            iceServers: [
+                { urls: 'stun:stun.l.google.com:19302' },
+                { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+                { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' }
+            ]
+        };
+
+        async function keepScreenAwake() {
+            try {
+                if ('wakeLock' in navigator && !wakeLock) {
+                    wakeLock = await navigator.wakeLock.request('screen');
+                    wakeLock.addEventListener('release', () => { wakeLock = null; });
+                }
+            } catch (e) {}
+        }
+
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && currentRoom) keepScreenAwake(); });
+        setInterval(() => { fetch('/ping').catch(() => {}); }, 5 * 60 * 1000);
+
+        socket.on('disconnect', () => { document.getElementById('online-users').innerText = '🔴 Reconnecting...'; });
+        socket.on('connect', () => { if (currentRoom && currentUser) socket.emit('join-room', { roomId: currentRoom, username: currentUser }); });
+
+        function loadYouTubeAPI(callback) {
+            if (window.YT && window.YT.Player) return callback();
+            window.onYouTubeIframeAPIReady = callback;
+            if (!ytScriptLoaded) {
+                ytScriptLoaded = true;
+                const tag = document.createElement('script');
+                tag.src = 'https://www.youtube.com/iframe_api';
+                document.head.appendChild(tag);
+            }
+        }
+
+        function extractYouTubeId(url) {
+            const match = url.match(/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/);
+            return match ? match[1] : null;
+        }
+        // CHUNK 3 END
+              document.getElementById('join-btn').addEventListener('click', () => {
+            currentUser = document.getElementById('username').value.trim();
+            currentRoom = document.getElementById('room-id').value.trim();
+            if (!currentUser || !currentRoom) return alert('Naam aur Room Code dono bharein!');
+            document.getElementById('join-screen').style.display = 'none';
+            document.getElementById('room-screen').style.display = 'flex';
+            document.getElementById('room-label').innerText = 'Room: ' + currentRoom;
+            keepScreenAwake();
+            socket.emit('join-room', { roomId: currentRoom, username: currentUser });
+        });
+
+        socket.on('room-users', (users) => {
+            document.getElementById('online-users').innerText = `👥 ${users.length} Online: ${users.join(', ')}`;
+            if (playerMode === 'p2p' && isHost && localStream) {
+                socket.emit('chat-message', { roomId: currentRoom, rtcSignal: { sender: socket.id, type: 'broadcaster-ready' } });
+            }
+        });
+
+        function setRole(hostStatus) {
+            isHost = hostStatus;
+            video.controls = true;
+            roleStatus.innerText = isHost ? '👑 Host — Play/Pause & Seek aapke paas hai' : '👀 Guest — Aap apna video Pause/Play kar sakte hain';
+            roleStatus.style.color = isHost ? '#2ed573' : '#ffa502';
+        }
+
+        document.getElementById('local-btn').addEventListener('click', () => document.getElementById('local-file').click());
+
+        document.getElementById('local-file').addEventListener('change', async (event) => {
+            const file = event.target.files[0];
+            if (!file) return;
+            keepScreenAwake();
+            playerMode = 'p2p';
+            setRole(true);
+            clearInterval(ytSyncTimer);
+            if (ytPlayer && ytPlayer.stopVideo) ytPlayer.stopVideo();
+            ytDiv.style.display = 'none';
+            video.style.display = 'block';
+            video.srcObject = null;
+            video.src = URL.createObjectURL(file);
+            video.muted = false;
+            await video.play();
+
+            const canvas = document.createElement('canvas');
+            canvas.width = 640;
+            canvas.height = 360;
+            const ctx = canvas.getContext('2d');
+            setInterval(() => {
+                if (!video.paused && !video.ended) ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            }, 1000 / 24);
+
+            const canvasStream = canvas.captureStream(24);
+            const rawStream = video.captureStream ? video.captureStream() : (video.mozCaptureStream ? video.mozCaptureStream() : null);
+            if (rawStream && rawStream.getAudioTracks().length > 0) {
+                rawStream.getAudioTracks().forEach(track => canvasStream.addTrack(track));
+            }
+            localStream = canvasStream;
+
+            roleStatus.innerText = '📡 Live Streaming — Samne wale ko video dikhega!';
+            socket.emit('chat-message', { roomId: currentRoom, user: 'System', text: `📡 ${currentUser} live stream kar rahe hain!`, isSystem: true });
+            socket.emit('chat-message', { roomId: currentRoom, rtcSignal: { sender: socket.id, type: 'broadcaster-ready' } });
+        });
+        // CHUNK 4 END
+              socket.on('chat-message', async (data) => {
+            if (data.rtcSignal) {
+                const { target, sender, type, sdp, candidate } = data.rtcSignal;
+                if (target && target !== socket.id) return;
+                if (type === 'watcher' && isHost && localStream) {
+                    if (peers[sender]) peers[sender].close();
+                    const pc = new RTCPeerConnection(rtcConfig);
+                    peers[sender] = pc;
+                    localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
+                    pc.onicecandidate = (e) => { if (e.candidate) socket.emit('chat-message', { roomId: currentRoom, rtcSignal: { target: sender, sender: socket.id, type: 'candidate', candidate: e.candidate } }); };
+                    const offer = await pc.createOffer();
+                    await pc.setLocalDescription(offer);
+                    socket.emit('chat-message', { roomId: currentRoom, rtcSignal: { target: sender, sender: socket.id, type: 'offer', sdp: pc.localDescription } });
+                } else if (type === 'offer' && !isHost) {
+                    playerMode = 'p2p';
+                    setRole(false);
+                    if (ytPlayer && ytPlayer.stopVideo) ytPlayer.stopVideo();
+                    ytDiv.style.display = 'none';
+                    video.style.display = 'block';
+                    if (peers[sender]) peers[sender].close();
+                    const pc = new RTCPeerConnection(rtcConfig);
+                    peers[sender] = pc;
+                    pc.ontrack = (e) => {
+                        video.src = '';
+                        video.srcObject = e.streams[0];
+                        video.muted = true;
+                        roleStatus.innerText = '🔇 Live Stream — Speaker dabakar audio on karein';
+                        video.play().catch(() => {});
+                    };
+                    pc.onicecandidate = (e) => { if (e.candidate) socket.emit('chat-message', { roomId: currentRoom, rtcSignal: { target: sender, sender: socket.id, type: 'candidate', candidate: e.candidate } }); };
+                    await pc.setRemoteDescription(new RTCSessionDescription(sdp));
+                    const answer = await pc.createAnswer();
+                    await pc.setLocalDescription(answer);
+                    socket.emit('chat-message', { roomId: currentRoom, rtcSignal: { target: sender, sender: socket.id, type: 'answer', sdp: pc.localDescription } });
+                } else if (type === 'answer' && peers[sender]) {
+                    await peers[sender].setRemoteDescription(new RTCSessionDescription(sdp));
+                } else if (type === 'candidate' && peers[sender]) {
+                    await peers[sender].addIceCandidate(new RTCIceCandidate(candidate)).catch(() => {});
+                } else if (type === 'broadcaster-ready' && !isHost) {
+                    socket.emit('chat-message', { roomId: currentRoom, rtcSignal: { target: sender, sender: socket.id, type: 'watcher' } });
+                }
+                return;
+            }
+            if (!data.text) return;
+            const box = document.getElementById('messages');
+            const div = document.createElement('div');
+            div.className = data.isSystem ? 'msg system' : (data.user === currentUser ? 'msg me' : 'msg');
+            div.innerHTML = data.isSystem ? data.text : `<b>${data.user}</b>${data.text}`;
+            box.appendChild(div);
+            box.scrollTop = box.scrollHeight;
+        });
+        // CHUNK 5 END
+              document.getElementById('load-btn').addEventListener('click', () => {
+            const url = document.getElementById('video-url').value.trim();
+            if (!url) return alert('Pehle video link paste karein!');
+            keepScreenAwake();
+            socket.emit('load-video', { roomId: currentRoom, videoUrl: url, username: currentUser });
+        });
+
+        function startPlayer(videoUrl, startTime, shouldPlay, hostFlag) {
+            isRemoteAction = true;
+            setRole(hostFlag);
+            clearInterval(ytSyncTimer);
+            video.srcObject = null;
+            const ytId = extractYouTubeId(videoUrl);
+            if (ytId) {
+                playerMode = 'youtube';
+                video.pause();
+                video.style.display = 'none';
+                ytDiv.style.display = 'block';
+                loadYouTubeAPI(() => {
+                    if (ytPlayer) {
+                        ytPlayer.loadVideoById({ videoId: ytId, startSeconds: startTime });
+                        if (!hostFlag) ytPlayer.mute();
+                        if (!shouldPlay) setTimeout(() => ytPlayer.pauseVideo(), 500);
+                    } else {
+                        ytPlayer = new YT.Player('yt-player', {
+                            videoId: ytId,
+                            playerVars: { autoplay: 1, playsinline: 1, start: Math.floor(startTime), controls: 1 },
+                            events: {
+                                onReady: (e) => { if (!hostFlag) e.target.mute(); if (shouldPlay) e.target.playVideo(); },
+                                onStateChange: (e) => {
+                                    if (!isHost || isRemoteAction) return;
+                                    const t = ytPlayer.getCurrentTime();
+                                    if (e.data === YT.PlayerState.PLAYING) socket.emit('video-action', { roomId: currentRoom, type: 'play', currentTime: t });
+                                    else if (e.data === YT.PlayerState.PAUSED) socket.emit('video-action', { roomId: currentRoom, type: 'pause', currentTime: t });
+                                }
+                            }
+                        });
+                    }
+                });
+                if (hostFlag) {
+                    ytSyncTimer = setInterval(() => {
+                        if (ytPlayer && ytPlayer.getPlayerState && ytPlayer.getPlayerState() === YT.PlayerState.PLAYING) {
+                            socket.emit('video-action', { roomId: currentRoom, type: 'play', currentTime: ytPlayer.getCurrentTime() });
+                        }
+                    }, 3000);
+                }
+            } else {
+                playerMode = 'mp4';
+                if (ytPlayer && ytPlayer.stopVideo) ytPlayer.stopVideo();
+                ytDiv.style.display = 'none';
+                video.style.display = 'block';
+                if (video.src !== videoUrl) video.src = videoUrl;
+                video.currentTime = startTime;
+                if (!hostFlag) {
+                    video.muted = true;
+                    roleStatus.innerText = '🔇 Speaker dabakar audio on karein (Aap pause kar sakte hain)';
+                }
+                if (shouldPlay) video.play().catch(() => {});
+                else video.pause();
+            }
+            setTimeout(() => { isRemoteAction = false; }, 800);
+        }
+        // CHUNK 6A END
+              socket.on('video-loaded', ({ videoUrl, hostId }) => startPlayer(videoUrl, 0, true, socket.id === hostId));
+        socket.on('sync-state', ({ videoUrl, isPlaying, currentTime, isHost: hostFlag }) => startPlayer(videoUrl, currentTime, isPlaying, hostFlag));
+
+        document.getElementById('sync-btn').addEventListener('click', () => {
+            if (playerMode === 'p2p' && isHost) socket.emit('chat-message', { roomId: currentRoom, rtcSignal: { sender: socket.id, type: 'broadcaster-ready' } });
+            else socket.emit('request-sync', currentRoom);
+        });
+
+        document.getElementById('full-btn').addEventListener('click', () => {
+            const box = document.getElementById('video-box');
+            if (!document.fullscreenElement) {
+                if (box.requestFullscreen) box.requestFullscreen();
+                else if (box.webkitRequestFullscreen) box.webkitRequestFullscreen();
+                else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();
+            } else if (document.exitFullscreen) document.exitFullscreen();
+        });
+
+        video.addEventListener('play', () => { if (isHost && !isRemoteAction && playerMode === 'mp4') socket.emit('video-action', { roomId: currentRoom, type: 'play', currentTime: video.currentTime }); });
+        video.addEventListener('pause', () => { if (isHost && !isRemoteAction && playerMode === 'mp4') socket.emit('video-action', { roomId: currentRoom, type: 'pause', currentTime: video.currentTime }); });
+        video.addEventListener('seeked', () => { if (isHost && !isRemoteAction && playerMode === 'mp4') socket.emit('video-action', { roomId: currentRoom, type: 'seek', currentTime: video.currentTime }); });
+
+        socket.on('video-action', (data) => {
+            if (isHost) return;
+            isRemoteAction = true;
+            if (playerMode === 'mp4') {
+                if (Math.abs(video.currentTime - data.currentTime) > 1.5) video.currentTime = data.currentTime;
+                if (data.type === 'play') video.play().catch(() => {});
+                else if (data.type === 'pause') video.pause();
+            } else if (playerMode === 'youtube' && ytPlayer && ytPlayer.seekTo) {
+                if (Math.abs(ytPlayer.getCurrentTime() - data.currentTime) > 2) ytPlayer.seekTo(data.currentTime, true);
+                if (data.type === 'play') ytPlayer.playVideo();
+                else if (data.type === 'pause') ytPlayer.pauseVideo();
+            }
+            setTimeout(() => { isRemoteAction = false; }, 600);
+        });
+
+        function sendEmoji(emoji) { if (currentRoom) socket.emit('send-emoji', { roomId: currentRoom, emoji }); }
+        socket.on('show-emoji', (emoji) => {
+            const layer = document.getElementById('emoji-layer');
+            const span = document.createElement('span');
+            span.className = 'floating-emoji';
+            span.innerText = emoji;
+            span.style.right = Math.floor(Math.random() * 28 + 4) + 'px';
+            layer.appendChild(span);
+            setTimeout(() => span.remove(), 2600);
+        });
+
+        function sendQuick(text) { if (currentRoom) socket.emit('chat-message', { roomId: currentRoom, user: currentUser, text }); }
+
+        function sendMessage() {
+            const input = document.getElementById('chat-msg');
+            const text = input.value.trim();
+            if (!text || !currentRoom) return;
+            socket.emit('chat-message', { roomId: currentRoom, user: currentUser, text });
+            input.value = '';
+        }
+
+        document.getElementById('send-btn').addEventListener('click', sendMessage);
+        document.getElementById('chat-msg').addEventListener('keypress', (e) => { if (e.key === 'Enter') sendMessage(); });
+    </script>
+</body>
+</html>
